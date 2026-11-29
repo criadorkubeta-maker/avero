@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Activity, ArrowDownRight, ArrowRight, Bell, BookOpen, BriefcaseBusiness, ChartColumn,
   Check, ChevronDown, CircleHelp, Clock3, CreditCard, FileImage, FileText, Folder,
@@ -16,7 +16,7 @@ const nav = [
   ['Definições', Settings], ['Plano e Créditos', CreditCard], ['Ajuda e Suporte', CircleHelp],
 ] as const
 
-const projects = [
+const starterProjects = [
   { name: 'Apresentação Empresarial', type: 'Apresentação', date: 'Hoje, 14:32', style: 'cover-blue', detail: '12 slides' },
   { name: 'Relatório Anual 2026', type: 'Documento', date: 'Ontem, 16:20', style: 'cover-report', detail: '24 páginas' },
   { name: 'Website Corporativo', type: 'Website', date: 'Qua, 12:10', style: 'cover-web', detail: '8 secções' },
@@ -33,14 +33,29 @@ const quick = [
 
 function App() {
   const [active, setActive] = useState('Início')
+  const [projects, setProjects] = useState(() => {
+    if (typeof window === 'undefined') return starterProjects
+    try { const saved = window.localStorage.getItem('avero.projects.v1'); return saved ? JSON.parse(saved) : starterProjects } catch { return starterProjects }
+  })
   const [search, setSearch] = useState('')
   const [prompt, setPrompt] = useState('')
   const [toast, setToast] = useState('')
   const [mobileNav, setMobileNav] = useState(false)
-  const filtered = useMemo(() => projects.filter(p => p.name.toLowerCase().includes(search.toLowerCase())), [search])
+  const filtered = useMemo(() => projects.filter((p: any) => p.name.toLowerCase().includes(search.toLowerCase())), [projects, search])
+  useEffect(() => { try { window.localStorage.setItem('avero.projects.v1', JSON.stringify(projects)) } catch { setToast('Não foi possível guardar os projectos neste dispositivo.') } }, [projects])
 
   const notify = (message: string) => setToast(message)
-  const create = () => notify(prompt.trim() ? 'A tua ideia está preparada. O motor de geração será ligado na próxima fase.' : 'Escreve primeiro o que pretendes criar.')
+  const create = () => {
+    const description = prompt.trim()
+    if (!description) { notify('Escreve primeiro o que pretendes criar.'); return }
+    const title = description.length > 54 ? description.slice(0, 51).trimEnd() + '…' : description
+    const kind = /documento|relatório|relatorio|proposta|trabalho académico/i.test(description) ? 'Documento' : 'Apresentação'
+    const item = { id: `local-${Date.now()}`, name: title, type: kind, date: 'Agora', style: kind === 'Documento' ? 'cover-report' : 'cover-blue', detail: kind === 'Documento' ? 'Novo documento' : 'Nova apresentação', description }
+    setProjects((current: any[]) => [item, ...current])
+    setPrompt('')
+    setActive(kind === 'Documento' ? 'Documentos' : 'Apresentações')
+    notify('Projecto criado e guardado neste dispositivo. A geração por IA será ligada quando o motor estiver integrado.')
+  }
 
   return <div className="avero-app">
     <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
